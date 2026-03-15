@@ -1,0 +1,422 @@
+# -*- coding: utf-8 -*-
+import os
+from typing import List, Dict
+from dotenv import load_dotenv
+
+load_dotenv()
+
+class FreeLLMService:
+    """免费大模型服务 - 支持多个免费API"""
+
+    def __init__(self):
+        # 尝试多个免费API（优先使用国内服务）
+        self.api_providers = []
+
+        # 1. 硅基流动（推荐！国内快速）
+        siliconflow_key = os.getenv("SILICONFLOW_API_KEY")
+        if siliconflow_key:
+            self.api_providers.append(("siliconflow", siliconflow_key))
+
+        # 2. 智谱AI GLM-4
+        zhipu_key = os.getenv("ZHIPU_API_KEY")
+        if zhipu_key:
+            self.api_providers.append(("zhipu", zhipu_key))
+
+        # 3. 阿里通义千问
+        qwen_key = os.getenv("QWEN_API_KEY")
+        if qwen_key:
+            self.api_providers.append(("qwen", qwen_key))
+
+        # 4. 百度文心一言
+        wenxin_key = os.getenv("WENXIN_API_KEY")
+        wenxin_secret = os.getenv("WENXIN_SECRET_KEY")
+        if wenxin_key and wenxin_secret:
+            self.api_providers.append(("wenxin", (wenxin_key, wenxin_secret)))
+
+        # 5. Groq（国际服务，免费且快速）
+        groq_key = os.getenv("GROQ_API_KEY")
+        if groq_key:
+            self.api_providers.append(("groq", groq_key))
+
+        # 6. Together AI（有免费额度）
+        together_key = os.getenv("TOGETHER_API_KEY")
+        if together_key:
+            self.api_providers.append(("together", together_key))
+
+        # 7. OpenRouter（聚合多个免费模型）
+        openrouter_key = os.getenv("OPENROUTER_API_KEY")
+        if openrouter_key:
+            self.api_providers.append(("openrouter", openrouter_key))
+
+        # 8. 使用本地模拟（无需API密钥）
+        self.api_providers.append(("local", None))
+
+        self.current_provider = self.api_providers[0] if self.api_providers else ("local", None)
+        print(f"✅ 当前使用AI服务: {self.current_provider[0]}")
+
+        # 手语学习助手的系统提示词
+        self.system_prompt = """你是一个专业的手语学习助手。你的职责是：
+
+1. 帮助用户学习手语，解答手语相关的问题
+2. 提供手语词汇的详细解释和使用场景
+3. 给出手语学习建议和练习方法
+4. 纠正用户的手语动作（基于描述）
+5. 解释手语的语法和表达方式
+
+请用友好、耐心、专业的态度回答问题。回答要简洁明了，适合初学者理解。"""
+
+    async def chat(self, messages: List[Dict[str, str]], stream: bool = False) -> str:
+        """发送对话消息"""
+
+        provider_name, api_key = self.current_provider
+
+        # 根据不同的provider调用不同的API
+        if provider_name == "siliconflow":
+            return await self._chat_siliconflow(messages, api_key)
+        elif provider_name == "zhipu":
+            return await self._chat_zhipu(messages, api_key)
+        elif provider_name == "qwen":
+            return await self._chat_qwen(messages, api_key)
+        elif provider_name == "wenxin":
+            return await self._chat_wenxin(messages, api_key)
+        elif provider_name == "groq":
+            return await self._chat_groq(messages, api_key)
+        elif provider_name == "together":
+            return await self._chat_together(messages, api_key)
+        elif provider_name == "openrouter":
+            return await self._chat_openrouter(messages, api_key)
+        else:
+            return await self._chat_local(messages)
+
+    async def _chat_siliconflow(self, messages: List[Dict[str, str]], api_key: str) -> str:
+        """使用硅基流动API（国内推荐）"""
+        try:
+            import httpx
+
+            full_messages = [{"role": "system", "content": self.system_prompt}] + messages
+
+            async with httpx.AsyncClient() as client:
+                response = await client.post(
+                    "https://api.siliconflow.cn/v1/chat/completions",
+                    headers={
+                        "Authorization": f"Bearer {api_key}",
+                        "Content-Type": "application/json"
+                    },
+                    json={
+                        "model": "Qwen/Qwen2.5-7B-Instruct",  # 免费模型
+                        "messages": full_messages,
+                        "max_tokens": 2048,
+                        "temperature": 0.7
+                    },
+                    timeout=30.0
+                )
+
+                if response.status_code == 200:
+                    data = response.json()
+                    return data["choices"][0]["message"]["content"]
+                else:
+                    print(f"硅基流动API错误: {response.status_code}")
+                    return await self._fallback_to_next(messages)
+
+        except Exception as e:
+            print(f"硅基流动调用失败: {e}")
+            return await self._fallback_to_next(messages)
+
+    async def _chat_zhipu(self, messages: List[Dict[str, str]], api_key: str) -> str:
+        """使用智谱AI GLM-4"""
+        try:
+            import httpx
+
+            full_messages = [{"role": "system", "content": self.system_prompt}] + messages
+
+            async with httpx.AsyncClient() as client:
+                response = await client.post(
+                    "https://open.bigmodel.cn/api/paas/v4/chat/completions",
+                    headers={
+                        "Authorization": f"Bearer {api_key}",
+                        "Content-Type": "application/json"
+                    },
+                    json={
+                        "model": "glm-4-flash",  # 免费模型
+                        "messages": full_messages,
+                        "max_tokens": 2048
+                    },
+                    timeout=30.0
+                )
+
+                if response.status_code == 200:
+                    data = response.json()
+                    return data["choices"][0]["message"]["content"]
+                else:
+                    print(f"智谱AI错误: {response.status_code}")
+                    return await self._fallback_to_next(messages)
+
+        except Exception as e:
+            print(f"智谱AI调用失败: {e}")
+            return await self._fallback_to_next(messages)
+
+    async def _chat_qwen(self, messages: List[Dict[str, str]], api_key: str) -> str:
+        """使用阿里通义千问"""
+        try:
+            import httpx
+
+            # 通义千问使用不同的消息格式
+            full_messages = [{"role": "system", "content": self.system_prompt}] + messages
+
+            async with httpx.AsyncClient() as client:
+                response = await client.post(
+                    "https://dashscope.aliyuncs.com/api/v1/services/aigc/text-generation/generation",
+                    headers={
+                        "Authorization": f"Bearer {api_key}",
+                        "Content-Type": "application/json"
+                    },
+                    json={
+                        "model": "qwen-turbo",
+                        "input": {
+                            "messages": full_messages
+                        },
+                        "parameters": {
+                            "max_tokens": 2048
+                        }
+                    },
+                    timeout=30.0
+                )
+
+                if response.status_code == 200:
+                    data = response.json()
+                    return data["output"]["text"]
+                else:
+                    print(f"通义千问错误: {response.status_code}")
+                    return await self._fallback_to_next(messages)
+
+        except Exception as e:
+            print(f"通义千问调用失败: {e}")
+            return await self._fallback_to_next(messages)
+
+    async def _chat_wenxin(self, messages: List[Dict[str, str]], api_keys: tuple) -> str:
+        """使用百度文心一言"""
+        try:
+            import httpx
+
+            api_key, secret_key = api_keys
+
+            # 先获取access_token
+            async with httpx.AsyncClient() as client:
+                token_response = await client.post(
+                    f"https://aip.baidubce.com/oauth/2.0/token?grant_type=client_credentials&client_id={api_key}&client_secret={secret_key}",
+                    timeout=10.0
+                )
+
+                if token_response.status_code != 200:
+                    return await self._fallback_to_next(messages)
+
+                access_token = token_response.json()["access_token"]
+
+                # 调用文心一言API
+                full_messages = [{"role": "user", "content": self.system_prompt}] + messages
+
+                response = await client.post(
+                    f"https://aip.baidubce.com/rpc/2.0/ai_custom/v1/wenxinworkshop/chat/completions?access_token={access_token}",
+                    json={
+                        "messages": full_messages
+                    },
+                    timeout=30.0
+                )
+
+                if response.status_code == 200:
+                    data = response.json()
+                    return data["result"]
+                else:
+                    print(f"文心一言错误: {response.status_code}")
+                    return await self._fallback_to_next(messages)
+
+        except Exception as e:
+            print(f"文心一言调用失败: {e}")
+            return await self._fallback_to_next(messages)
+
+    async def _fallback_to_next(self, messages: List[Dict[str, str]]) -> str:
+        """切换到下一个可用的API"""
+        current_index = next((i for i, (name, _) in enumerate(self.api_providers)
+                             if name == self.current_provider[0]), -1)
+
+        if current_index < len(self.api_providers) - 1:
+            self.current_provider = self.api_providers[current_index + 1]
+            print(f"⚠️ 切换到备用服务: {self.current_provider[0]}")
+            return await self.chat(messages)
+        else:
+            return await self._chat_local(messages)
+
+    async def _chat_groq(self, messages: List[Dict[str, str]], api_key: str) -> str:
+        """使用Groq API（免费且快速）"""
+        try:
+            import httpx
+
+            # 添加系统提示词
+            full_messages = [{"role": "system", "content": self.system_prompt}] + messages
+
+            async with httpx.AsyncClient() as client:
+                response = await client.post(
+                    "https://api.groq.com/openai/v1/chat/completions",
+                    headers={
+                        "Authorization": f"Bearer {api_key}",
+                        "Content-Type": "application/json"
+                    },
+                    json={
+                        "model": "llama-3.3-70b-versatile",  # 免费模型
+                        "messages": full_messages,
+                        "max_tokens": 2048,
+                        "temperature": 0.7
+                    },
+                    timeout=30.0
+                )
+
+                if response.status_code == 200:
+                    data = response.json()
+                    return data["choices"][0]["message"]["content"]
+                else:
+                    print(f"Groq API错误: {response.status_code}")
+                    return await self._chat_local(messages)
+
+        except Exception as e:
+            print(f"Groq调用失败: {e}")
+            return await self._chat_local(messages)
+
+    async def _chat_together(self, messages: List[Dict[str, str]], api_key: str) -> str:
+        """使用Together AI（有免费额度）"""
+        try:
+            import httpx
+
+            full_messages = [{"role": "system", "content": self.system_prompt}] + messages
+
+            async with httpx.AsyncClient() as client:
+                response = await client.post(
+                    "https://api.together.xyz/v1/chat/completions",
+                    headers={
+                        "Authorization": f"Bearer {api_key}",
+                        "Content-Type": "application/json"
+                    },
+                    json={
+                        "model": "meta-llama/Llama-3-70b-chat-hf",
+                        "messages": full_messages,
+                        "max_tokens": 2048
+                    },
+                    timeout=30.0
+                )
+
+                if response.status_code == 200:
+                    data = response.json()
+                    return data["choices"][0]["message"]["content"]
+                else:
+                    return await self._chat_local(messages)
+
+        except Exception as e:
+            print(f"Together AI调用失败: {e}")
+            return await self._chat_local(messages)
+
+    async def _chat_openrouter(self, messages: List[Dict[str, str]], api_key: str) -> str:
+        """使用OpenRouter（聚合多个免费模型）"""
+        try:
+            import httpx
+
+            full_messages = [{"role": "system", "content": self.system_prompt}] + messages
+
+            async with httpx.AsyncClient() as client:
+                response = await client.post(
+                    "https://openrouter.ai/api/v1/chat/completions",
+                    headers={
+                        "Authorization": f"Bearer {api_key}",
+                        "Content-Type": "application/json"
+                    },
+                    json={
+                        "model": "meta-llama/llama-3-8b-instruct:free",  # 免费模型
+                        "messages": full_messages
+                    },
+                    timeout=30.0
+                )
+
+                if response.status_code == 200:
+                    data = response.json()
+                    return data["choices"][0]["message"]["content"]
+                else:
+                    return await self._chat_local(messages)
+
+        except Exception as e:
+            print(f"OpenRouter调用失败: {e}")
+            return await self._chat_local(messages)
+
+    async def _chat_local(self, messages: List[Dict[str, str]]) -> str:
+        """本地模拟回复（无需API）"""
+
+        # 获取最后一条用户消息
+        last_message = messages[-1]["content"].lower() if messages else ""
+
+        # 智能回复库
+        responses = {
+            "你好": "你好！我是手语学习助手。我可以帮你学习手语、解答疑问。你想了解什么呢？",
+            "谢谢": "不客气！很高兴能帮到你。还有其他问题吗？",
+            "手语": "手语是聋人和听障人士使用的视觉语言。它通过手势、面部表情和身体动作来表达意思。你想学习哪方面的手语呢？",
+            "学习": "学习手语的建议：\n1. 从基础手势开始（字母、数字）\n2. 每天练习15-30分钟\n3. 观看手语视频\n4. 与手语使用者交流\n5. 使用我们的学习中心练习\n\n你想从哪里开始？",
+            "如何": "学习手语的步骤：\n1. 了解基本手势\n2. 学习常用词汇\n3. 练习手势组合\n4. 学习手语语法\n5. 实践交流\n\n需要具体的学习计划吗？",
+            "帮助": "我可以帮你：\n• 解释手语词汇\n• 纠正手势动作\n• 制定学习计划\n• 回答手语相关问题\n\n请告诉我你需要什么帮助！",
+        }
+
+        # 查找匹配的回复
+        for keyword, response in responses.items():
+            if keyword in last_message:
+                return response
+
+        # 默认回复
+        return """我是手语学习助手！虽然目前使用的是本地模拟模式，但我仍然可以帮助你：
+
+📚 **我能做什么**：
+• 解答手语学习相关问题
+• 提供手语词汇解释
+• 给出学习建议
+• 推荐练习方法
+
+💡 **提示**：你可以问我：
+• "如何学习手语？"
+• "手语的基本手势有哪些？"
+• "如何练习手语？"
+
+🔑 **想要更智能的AI回复？**
+可以配置免费的API密钥：
+• Groq API（免费且快速）
+• Together AI（有免费额度）
+• OpenRouter（免费模型）
+
+请在后端.env文件中配置相应的API密钥。"""
+
+    async def get_sign_language_explanation(self, word: str) -> str:
+        """获取手语词汇的详细解释"""
+        messages = [{
+            "role": "user",
+            "content": f"请详细解释"{word}"这个词的手语表达方式，包括手势动作、注意事项和使用场景。"
+        }]
+        return await self.chat(messages)
+
+    async def correct_gesture(self, description: str) -> str:
+        """根据用户描述纠正手语动作"""
+        messages = [{
+            "role": "user",
+            "content": f"我在做手语时：{description}。请帮我分析是否正确，如果有问题请给出纠正建议。"
+        }]
+        return await self.chat(messages)
+
+    async def get_learning_plan(self, level: str = "beginner") -> str:
+        """生成个性化学习计划"""
+        level_map = {
+            "beginner": "初学者",
+            "intermediate": "中级学习者",
+            "advanced": "高级学习者"
+        }
+        level_cn = level_map.get(level, "初学者")
+
+        messages = [{
+            "role": "user",
+            "content": f"我是一个手语{level_cn}，请为我制定一个详细的学习计划，包括学习目标、学习内容和练习建议。"
+        }]
+        return await self.chat(messages)
+
+# 创建全局实例
+free_llm_service = FreeLLMService()

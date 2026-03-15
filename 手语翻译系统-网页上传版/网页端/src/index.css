@@ -1,0 +1,72 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+  font-size: 17px;
+}
+
+* { box-sizing: border-box; }
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: linear-gradient(135deg, #fce4ec 0%, #e3f2fd 40%, #f3e5f5 70%, #e8f5e9 100%);
+  background-attachment: fixed;
+  color: #3d2c4e;
+  -webkit-font-smoothing: antialiased;
+}
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #f8bbd0; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #f48fb1; }
+
+.card {
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-radius: 24px;
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 4px 28px rgba(236, 64, 122, 0.09), 0 1px 4px rgba(0,0,0,0.04);
+}
+
+.glass {
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+button { transition: all 0.15s ease; }
+button:active { transform: scale(0.96); }
+
+.btn-primary {
+  background: linear-gradient(135deg, #f472b6, #c084fc);
+  color: white;
+  box-shadow: 0 4px 14px rgba(244, 114, 182, 0.4);
+}
+.btn-primary:hover { box-shadow: 0 6px 20px rgba(244, 114, 182, 0.5); }
+
+.btn-blue {
+  background: linear-gradient(135deg, #60a5fa, #818cf8);
+  color: white;
+  box-shadow: 0 4px 14px rgba(96, 165, 250, 0.35);
+}
+
+.gradient-text {
+  background: linear-gradient(135deg, #f472b6, #c084fc);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
